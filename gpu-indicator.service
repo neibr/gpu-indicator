@@ -1,0 +1,13 @@
+[Unit]
+Description=NVIDIA GPU Monitor (panel indicator + dashboard)
+After=graphical-session-pre.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/gpu-indicator/gpu_indicator.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Применяет EДИНЫЙ конфиг Ollama. ЕДИНСТВЕННЫЙ файл —
+/home/ibragim/ollama-override.conf: редактируй только его.
+
+Кнопка «🔧 Применить ollama-override» в gpu_indicator.py запускает
+pkexec /home/ibragim/bin/ollama-override-apply, который копирует
+конфиг в systemd drop-in, делает daemon-reload и restart ollama.
+Раньше было два файла (локальный + системный) — теперь один, системный
+drop-in больше не правится вручную, только скрипт-копировальщик.
+Содержимое drop-in = содержимое локального конфига (1-в-1)."""
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+LOCAL  = Path("/home/ibragim/ollama-override.conf")
+DROPIN = Path("/etc/systemd/system/ollama.service.d/override.conf")
+
+
+def main():
+    try:
+        text = LOCAL.read_text(encoding="utf-8")
+    except Exception as e:
+        print(f"не удалось прочитать {LOCAL}: {e}", file=sys.stderr)
+        return 1
+    if not text.strip().startswith("[Service]"):
+        # защита от случайности: drop-in требует секцию [Service]
+        text = "[Service]\n" + text
+
+    DROPIN.parent.mkdir(parents=True, exist_ok=True)
+    tmp = DROPIN.with_suffix(".new")
+    tmp.write_text(text, encoding="utf-8")
+    shutil.move(str(tmp), str(DROPIN))
+
+    for cmd in (["systemctl", "daemon-reload"], ["systemctl", "restart", "ollama"]):
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode != 0:
+            print(f"{' '.join(cmd)}: {r.stderr.strip()}", file=sys.stderr)
+            return r.returncode
+
+    env_lines = [l for l in text.splitlines() if l.strip().startswith("Environment=")]
+    print(f"ollama-override applied: {len(env_lines)} переменных из {LOCAL}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

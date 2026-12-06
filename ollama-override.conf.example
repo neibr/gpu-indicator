@@ -1,0 +1,27 @@
+[Service]
+# ЕДИНСТВЕННЫЙ КОНФИГ OLLAMA — правь только этот файл.
+# Кнопка «🔧 Применить ollama-override» в виджете копирует его в
+# /etc/systemd/system/ollama.service.d/override.conf и перезапускает ollama.
+# Ничего больше не правь вручную — то, что нет ниже, не попадёт в drop-in.
+# Ограничения контекста НЕТ: каждая модель (или клиент) сам задаёт num_ctx
+# в параметрах запроса; Kilo-слайдер «ctx» тоже работает на уровне запроса.
+
+# Сколько моделей держать в VRAM одновременно (2 = две модели в VRAM)
+Environment="OLLAMA_MAX_LOADED_MODELS=2"
+
+# Параллельных запросов к одной модели (KV cache ×N в VRAM)
+Environment="OLLAMA_NUM_PARALLEL=1"
+
+# Таймаут загрузки модели
+Environment="OLLAMA_LOAD_TIMEOUT=15m"
+
+# Квантование KV cache (q8_0 — лучшее качество, q4_0 — меньше VRAM)
+Environment="OLLAMA_KV_CACHE_TYPE=q8_0"
+
+# -1 = модель никогда не выгружается из VRAM
+# "5m" = выгрузить через 5 минут бездействия
+Environment="OLLAMA_KEEP_ALIVE=-1"
+
+# Резерв свободной VRAM, который Ollama НЕ раздаёт моделям (байты).
+# 0 = занять всю VRAM
+Environment="OLLAMA_GPU_OVERHEAD=0"
