@@ -26,6 +26,7 @@ gpu_indicator.py — индикатор GPU NVIDIA в панели GNOME Shell (
 import math
 import json
 import os
+import re
 import signal
 import sys
 import time
@@ -832,6 +833,7 @@ SGLANG_VARIANTS = {
         "label": "DaisyRose-27B (text)",
         "port": SGLANG_HOST_PORT, "ctx": 262144, "ctx_label": "256K",
         "badge_color": "#5B8DEF", "badge_letter": "T",
+        "kilo_model": "sglang/DaisyRose-27B",
     },
     "vision": {
         "container": "sglang-daisyrose-vision",
@@ -839,6 +841,7 @@ SGLANG_VARIANTS = {
         "label": "DaisyRose-27B-Vision",
         "port": SGLANG_HOST_PORT, "ctx": 262144, "ctx_label": "256K",
         "badge_color": "#B07CFF", "badge_letter": "V",
+        "kilo_model": "sglang/DaisyRose-27B-Vision",
     },
     "qwen4": {
         "container": "sglang-qwen4",
@@ -846,8 +849,18 @@ SGLANG_VARIANTS = {
         "label": "Qwen4-35B-A3B (NVFP4)",
         "port": SGLANG_HOST_PORT, "ctx": 262144, "ctx_label": "256K",
         "badge_color": "#00CC88", "badge_letter": "Q",
+        "kilo_model": "sglang/Qwen4-35B-A3B",
         # Первый запуск грузит ~47 GB весов, Пиннит PLE/experts в RAM и
         # строит CUDA-графы — заметно дольше DaisyRose.
+        "ready_wait_s": 900,
+    },
+    "qwen4mtp": {
+        "container": "sglang-qwen4-mtp",
+        "model": "Qwen4-35B-A3B-mtp-176k",
+        "label": "Qwen4-35B-A3B-mtp-176k",
+        "port": SGLANG_HOST_PORT, "ctx": 180224, "ctx_label": "176K",
+        "badge_color": "#FFB020", "badge_letter": "M",
+        "kilo_model": "sglang/Qwen4-35B-A3B-mtp-176k",
         "ready_wait_s": 900,
     },
 }
@@ -892,6 +905,24 @@ def sglang_exists(container):
                               capture_output=True, timeout=3).returncode == 0
     except Exception:
         return None
+
+
+KILO_CONFIG = Path.home() / ".config/kilo/kilo.jsonc"
+
+
+def kilo_set_sglang_model(kilo_model):
+    """Пишет top-level model в ~/.config/kilo/kilo.jsonc под активный SGLang-вариант."""
+    if not kilo_model or not KILO_CONFIG.is_file():
+        return False
+    text = KILO_CONFIG.read_text(encoding="utf-8")
+    new, n = re.subn(
+        r'^(\s*"model"\s*:\s*")sglang/[^"]+(")',
+        rf'\1{kilo_model}\2',
+        text, count=1, flags=re.M)
+    if n != 1 or new == text:
+        return False
+    KILO_CONFIG.write_text(new, encoding="utf-8")
+    return True
 
 
 def sglang_health(port, timeout=2.0):
@@ -994,6 +1025,9 @@ def sglang_switch(target, report=lambda _t: None):
     # обязан быть заметно больше, иначе детект готовности дёргается retries'ами.
     while time.monotonic() < deadline:
         if sglang_health(dst["port"], timeout=3.0):
+            kilo = dst.get("kilo_model")
+            if kilo:
+                kilo_set_sglang_model(kilo)
             return True, f"готово: {dst['label']} (порт {dst['port']})"
         names = _sglang_ps_names()
         if names is not None and dst["container"] not in names:

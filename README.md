@@ -72,7 +72,8 @@ Environment="OLLAMA_GPU_OVERHEAD=0"        # резерв VRAM, байты
 |---|---|---|
 | `daisyrose` | `sglang-daisyrose` | DaisyRose-27B |
 | `daisyrose-vision` | `sglang-daisyrose-vision` | DaisyRose-27B-Vision |
-| `qwen4` | `sglang-qwen4` | Qwen4-35B-A3B (NVFP4) |
+| `qwen4` | `sglang-qwen4` | Qwen4-35B-A3B (NVFP4), ctx 256K |
+| `qwen4mtp` | `sglang-qwen4-mtp` | Qwen4-35B-A3B-mtp-176k (EAGLE), ctx 176K |
 
 Переключение: stop текущего → polling до освобождения VRAM → start целевого
 → polling `GET /health` на `:30002`. Статус — бейдж на иконке.
